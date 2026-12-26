@@ -91,6 +91,12 @@ def match_products(
     n: int = Query(1000, ge=2),
 ) -> MatchResponse:
     """Run naive and two-pointer bundle matching and return locked comparison schema."""
+    if n > 10000:
+        raise HTTPException(
+            status_code=400,
+            detail="Catalog size n must be <= 10000 for live /match requests to prevent O(N^2) naive search timeouts.",
+        )
+
     if mode == "demo":
         products = _load_json_file(PRODUCTS_PATH, "products.json not found")
     else:

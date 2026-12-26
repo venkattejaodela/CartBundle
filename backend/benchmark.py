@@ -1,4 +1,5 @@
 import argparse
+from bisect import bisect_left
 from datetime import date
 from pathlib import Path
 import json
@@ -26,6 +27,7 @@ SAMPLE_REPORT_PATH = DATA_DIR / "sample_report.json"
 
 DEFAULT_SIZES = [1000, 10000, 50000, 100000, 500000]
 DEFAULT_RUNS = 5
+NAIVE_REAL_MAX_N = 10000
 
 
 def _extract_price(item: Any) -> float | None:
@@ -95,8 +97,38 @@ def _pick_target(products: list[Any], scenario: str, rng: random.Random) -> int:
     raise ValueError(f"Unsupported scenario: {scenario}")
 
 
-def benchmark_case(n: int, scenario: str, runs: int, rng: random.Random) -> dict[str, Any]:
+def _analytical_naive_comparisons(
+    products: list[Any], target: int, scenario: str
+) -> tuple[int, bool]:
+    """Compute exact comparison count for naive_match without executing O(N^2) loops."""
+    n = len(products)
+    if scenario == "miss":
+        return n * (n - 1) // 2, False
+
+    prices = [int(p) for item in products if (p := _extract_price(item)) is not None]
+    for i in range(n - 1):
+        need = target - prices[i]
+        if need < prices[i + 1]:
+            break
+        j = bisect_left(prices, need, lo=i + 1)
+        if j < n and prices[j] == need:
+            prior_comps = i * (2 * n - i - 1) // 2
+            return prior_comps + (j - i), True
+    return n * (n - 1) // 2, False
+
+
+def benchmark_case(
+    n: int,
+    scenario: str,
+    runs: int,
+    rng: random.Random,
+    naive_ms_per_comp: float | None = None,
+) -> dict[str, Any]:
     """Run a single (n, scenario) benchmark averaged over `runs` iterations."""
+    use_projected_naive = n > NAIVE_REAL_MAX_N
+    if use_projected_naive and naive_ms_per_comp is None:
+        raise ValueError("naive_ms_per_comp is required when projecting Naive time for N > 10000.")
+
     naive_comps_total = 0
     tp_comps_total = 0
     naive_time_total = 0.0
@@ -108,9 +140,14 @@ def benchmark_case(n: int, scenario: str, runs: int, rng: random.Random) -> dict
         products = generate_products(n)
         target = _pick_target(products, scenario, rng)
 
-        t0 = time.perf_counter()
-        naive_result = naive_match(products, target)
-        naive_time_total += (time.perf_counter() - t0) * 1000.0
+        if use_projected_naive:
+            naive_comps, naive_found = _analytical_naive_comparisons(products, target, scenario)
+            naive_comps_total += naive_comps
+        else:
+            t0 = time.perf_counter()
+            naive_result = naive_match(products, target)
+            naive_time_total += (time.perf_counter() - t0) * 1000.0
+            naive_comps_total += _get_comparisons(naive_result)
 
         tracemalloc.start()
         try:
@@ -122,21 +159,34 @@ def benchmark_case(n: int, scenario: str, runs: int, rng: random.Random) -> dict
             tracemalloc.stop()
 
         tp_peak_mb_total += peak_bytes / (1024 * 1024)
-        naive_comps_total += _get_comparisons(naive_result)
         tp_comps_total += _get_comparisons(tp_result)
 
-        if not _check_agreed(naive_result, tp_result, target):
+        if use_projected_naive:
+            tp_found = bool(tp_result.get("found"))
+            if naive_found != tp_found:
+                all_agreed = False
+            elif naive_found and not _is_valid_pair(tp_result.get("pair"), target):
+                all_agreed = False
+        elif not _check_agreed(naive_result, tp_result, target):
             all_agreed = False
+
+    avg_naive_comps = round(naive_comps_total / runs, 2)
+    if use_projected_naive:
+        assert naive_ms_per_comp is not None
+        avg_naive_time_ms = round(avg_naive_comps * naive_ms_per_comp, 4)
+    else:
+        avg_naive_time_ms = round(naive_time_total / runs, 4)
 
     return {
         "n": n,
         "scenario": scenario,
-        "naive_comparisons": round(naive_comps_total / runs, 2),
+        "naive_comparisons": avg_naive_comps,
         "tp_comparisons": round(tp_comps_total / runs, 2),
-        "naive_time_ms": round(naive_time_total / runs, 4),
+        "naive_time_ms": avg_naive_time_ms,
         "tp_time_ms": round(tp_time_total / runs, 4),
         "tp_peak_mb": round(tp_peak_mb_total / runs, 6),
         "agreed": all_agreed,
+        "naive_projected": use_projected_naive,
     }
 
 
@@ -175,7 +225,16 @@ def _plot_metric(
     ax.grid(True, which="both", linestyle=":", alpha=0.6)
     ax.legend()
 
-    fig.tight_layout()
+    fig.text(
+        0.5,
+        0.01,
+        "Note: Naive times above N=10,000 are projected from measured N=10,000 throughput.",
+        ha="center",
+        fontsize=8.5,
+        style="italic",
+        color="#444444",
+    )
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
@@ -187,14 +246,28 @@ def run_benchmarks(sizes: list[int], runs: int) -> dict[str, Any]:
 
     rng = random.Random(42)
     results: list[dict[str, Any]] = []
+    naive_ms_per_comp: float | None = None
+
+    if any(n > NAIVE_REAL_MAX_N for n in sizes) and NAIVE_REAL_MAX_N not in sizes:
+        baseline = benchmark_case(NAIVE_REAL_MAX_N, "miss", runs, random.Random(42))
+        naive_ms_per_comp = baseline["naive_time_ms"] / baseline["naive_comparisons"]
 
     for n in sizes:
         for scenario in ("hit", "miss"):
-            entry = benchmark_case(n, scenario, runs, rng)
+            entry = benchmark_case(
+                n,
+                scenario,
+                runs,
+                rng,
+                naive_ms_per_comp=naive_ms_per_comp,
+            )
+            if n == NAIVE_REAL_MAX_N and scenario == "miss":
+                naive_ms_per_comp = entry["naive_time_ms"] / entry["naive_comparisons"]
             results.append(entry)
+            proj_tag = " [projected]" if entry["naive_projected"] else ""
             print(
                 f"[N={entry['n']:>7} | {entry['scenario']:<4}] "
-                f"naive={entry['naive_time_ms']:>10.3f} ms ({entry['naive_comparisons']:>12.1f} comps) | "
+                f"naive={entry['naive_time_ms']:>12.3f} ms ({entry['naive_comparisons']:>14.1f} comps){proj_tag} | "
                 f"tp={entry['tp_time_ms']:>8.3f} ms ({entry['tp_comparisons']:>9.1f} comps) | "
                 f"peak={entry['tp_peak_mb']:.5f} MB | agreed={entry['agreed']}",
                 flush=True,
