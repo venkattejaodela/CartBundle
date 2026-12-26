@@ -11,12 +11,6 @@ function formatMs(value) {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 3, minimumFractionDigits: 2 });
 }
 
-function formatKB(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "—";
-  return n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
-}
-
 function AlgoBadge({ algorithm }) {
   const isTP = algorithm === "two_pointer" || algorithm === "two-pointer" || algorithm === "Two-Pointer";
   const label = isTP ? "Two-Pointer O(n)" : "Naive Brute Force O(n²)";
@@ -156,7 +150,7 @@ export default function MatchResult({ result, error, loading, searchedTarget }) 
           const total = getTotal(result, pair);
           const target = result.target ?? searchedTarget;
           const execMs = result.execution_time_ms ?? result.time_ms ?? result.execution_time ?? result.latency_ms;
-          const memKb = result.memory_kb ?? result.peak_memory_kb ?? result.memory_usage_kb ?? result.peak_memory;
+          const comparisons = result.comparisons;
 
           return (
             <div className="result-content">
@@ -222,7 +216,12 @@ export default function MatchResult({ result, error, loading, searchedTarget }) 
 
               <div className="metrics-grid">
                 <MetricCard label="Execution time" value={formatMs(execMs)} unit="ms" accent="indigo" />
-                <MetricCard label="Peak memory" value={formatKB(memKb)} unit="KB" accent="slate" />
+                <MetricCard
+                  label="Comparisons"
+                  value={Number.isFinite(Number(comparisons)) ? Number(comparisons).toLocaleString("en-IN") : "-"}
+                  unit=""
+                  accent="slate"
+                />
               </div>
 
               <div className="result-meta">
