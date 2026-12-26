@@ -4,12 +4,19 @@
 
 ---
 
-## Live Links & Preview
+## Live Demo
+* **Frontend (Vercel):** https://cart-bundle.vercel.app
+* **Backend API & Docs (Render):** https://cartbundle.onrender.com/docs
 
-- **Live Backend API (Render):** `[TBD — to be added after deployment]`
-- **Live Frontend App (Vercel / Netlify):** `[TBD — to be added after Member C deploys]`
-- **UI Screenshot:** `[TBD — UI screenshot to be added after Member C deploys]`
+## Application Preview
+### Demo Catalog — Two-Pointer $O(N)$ (16 comparisons)
+![CartBundle Demo - Two-Pointer](docs/ui_screenshot1.png)
 
+### Demo Catalog — Naive Brute Force $O(N^2)$ (128 comparisons)
+![CartBundle Demo - Naive Brute Force](docs/ui_screenshot2.png)
+
+### Generated Catalog (10,000 items) — Two-Pointer $O(N)$
+![CartBundle 10k Generated Catalog](docs/ui_screenshot3.png)
 ---
 
 ## Problem Statement & Why Two-Pointer
