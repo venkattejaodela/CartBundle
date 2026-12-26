@@ -1,4 +1,4 @@
-﻿const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+﻿const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 function friendlyError(err) {
   if (err instanceof TypeError && /fetch/i.test(err.message)) {
@@ -25,18 +25,27 @@ async function parseResponse(res) {
   return data;
 }
 
-export async function findMatch({ target, algorithm, catalogSize }) {
+export async function findMatch({ target, algorithm, catalogSize, mode = "generated" }) {
   try {
-    const res = await fetch(`${API_BASE}/api/match`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        target: Number(target),
-        algorithm,
-        catalog_size: Number(catalogSize),
-      }),
-    });
-    return await parseResponse(res);
+    const res = await fetch(
+      `${API_BASE}/match?target=${encodeURIComponent(target)}&mode=${encodeURIComponent(mode)}&n=${encodeURIComponent(catalogSize)}`,
+    );
+    const data = await parseResponse(res);
+    const selected = (data && data[algorithm]) || {};
+    return {
+      algorithm,
+      found: selected.found,
+      pair: selected.pair,
+      total: selected.total,
+      comparisons: selected.comparisons,
+      time_ms: selected.time_ms,
+      message: selected.message,
+      target: data.target,
+      catalog_size: data.catalog_size,
+      mode: data.mode,
+      agreed: data.agreed,
+      memory_kb: null,
+    };
   } catch (err) {
     throw new Error(friendlyError(err));
   }
@@ -44,7 +53,7 @@ export async function findMatch({ target, algorithm, catalogSize }) {
 
 export async function fetchBenchmarks() {
   try {
-    const res = await fetch(`${API_BASE}/api/benchmarks`);
+    const res = await fetch(`${API_BASE}/benchmark/sample`);
     return await parseResponse(res);
   } catch (err) {
     throw new Error(friendlyError(err));
@@ -53,7 +62,7 @@ export async function fetchBenchmarks() {
 
 export async function checkHealth() {
   try {
-    const res = await fetch(`${API_BASE}/api/benchmarks`, { method: "GET" });
+    const res = await fetch(`${API_BASE}/benchmark/sample`, { method: "GET" });
     return res.ok;
   } catch {
     return false;

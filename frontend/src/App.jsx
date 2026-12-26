@@ -20,7 +20,8 @@ function LogoMark() {
 export default function App() {
   const [target, setTarget] = useState("2500");
   const [algorithm, setAlgorithm] = useState("two_pointer");
-  const [catalogSize, setCatalogSize] = useState(10000);
+  const [mode, setMode] = useState("generated");
+  const [catalogSize, setCatalogSize] = useState(1000);
 
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -55,7 +56,12 @@ export default function App() {
     setResult(null);
     setSearchedTarget(numericTarget);
     try {
-      const data = await findMatch({ target: numericTarget, algorithm, catalogSize });
+      const data = await findMatch({
+        target: numericTarget,
+        algorithm,
+        catalogSize: mode === "demo" ? 20 : catalogSize,
+        mode,
+      });
       setResult(data);
       setApiStatus("online");
     } catch (err) {
@@ -147,6 +153,8 @@ export default function App() {
               setTarget={setTarget}
               algorithm={algorithm}
               setAlgorithm={setAlgorithm}
+              mode={mode}
+              setMode={setMode}
               catalogSize={catalogSize}
               setCatalogSize={setCatalogSize}
               onSubmit={handleSubmit}

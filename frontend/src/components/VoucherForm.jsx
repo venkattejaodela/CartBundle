@@ -3,14 +3,15 @@
   setTarget,
   algorithm,
   setAlgorithm,
+  mode,
+  setMode,
   catalogSize,
   setCatalogSize,
   onSubmit,
   loading,
 }) {
   const presets = [500, 1500, 2500, 5000];
-  const catalogOptions = [1000, 10000, 50000, 100000, 500000];
-  const showNaiveWarning = algorithm === "naive" && Number(catalogSize) >= 100000;
+  const catalogOptions = [100, 1000, 5000, 10000];
 
   return (
     <form
@@ -109,16 +110,54 @@
 
         <div className="field">
           <div className="field-label-row">
+            <span className="field-label" id="catalog-mode-label">Catalog source</span>
+            <span className="field-hint">Demo or generated</span>
+          </div>
+          <div className="segmented" role="radiogroup" aria-labelledby="catalog-mode-label">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === "demo"}
+              className={`segment ${mode === "demo" ? "segment-active segment-indigo" : ""}`}
+              onClick={() => setMode("demo")}
+            >
+              <span className="segment-text">
+                <span className="segment-name">Demo catalog</span>
+                <span className="segment-complexity mono">20 curated items</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === "generated"}
+              className={`segment ${mode === "generated" ? "segment-active segment-indigo" : ""}`}
+              onClick={() => setMode("generated")}
+            >
+              <span className="segment-text">
+                <span className="segment-name">Generated</span>
+                <span className="segment-complexity mono">Up to 10,000 items</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="field-label-row">
             <label className="field-label" htmlFor="catalog-size">Catalog size</label>
-            <span className="field-hint">Items to search</span>
+            <span className="field-hint">{mode === "demo" ? "Fixed demo catalog" : "Items to search"}</span>
           </div>
           <div className="select-wrap">
             <select
               id="catalog-size"
               className="input select mono"
-              value={catalogSize}
-              onChange={(e) => setCatalogSize(Number(e.target.value))}
+              value={mode === "demo" ? 20 : catalogSize}
+              disabled={mode === "demo"}
+              onChange={(e) => {
+                setMode("generated");
+                setCatalogSize(Number(e.target.value));
+              }}
             >
+              {mode === "demo" && <option value={20}>20 items (demo catalog)</option>}
               {catalogOptions.map((n) => (
                 <option key={n} value={n}>
                   {n.toLocaleString("en-IN")} items
@@ -129,16 +168,6 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </span>
           </div>
-          {showNaiveWarning && (
-            <div className="inline-warning" role="status">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{flexShrink:0}}>
-                <path d="M12 8v5m0 3h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              <span>
-                Naive brute force on <strong className="mono">{Number(catalogSize).toLocaleString("en-IN")}</strong> items may take a long time or time out. Use Two-Pointer for large catalogs.
-              </span>
-            </div>
-          )}
         </div>
       </div>
 
