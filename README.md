@@ -118,9 +118,8 @@ npm run dev
 
 ---
 
-## Credits & Resume Bullet
+## Credits
 
 **Team 11** — CartBundle
-
-**Resume Bullet:**
+---
 > Engineered **CartBundle**, a FastAPI & React checkout voucher-matching engine using a sorted Two-Pointer algorithm (`O(N)` search, `O(1)` auxiliary space), reducing worst-case pair comparisons by **99.9996%** (`124.99B` to `499,999`) and cutting projected execution time from **5.16 hours** to **1.05 seconds** (`17,733.57x` speedup) on a **5,00,000-product** catalog benchmark.
